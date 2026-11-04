@@ -1,0 +1,12 @@
+# Baseline: same CNN as the first Keras run, depth input only.
+run_name: baseline_depth
+data_dir: data/shards
+model: baseline_cnn
+
+# Input = millimetres / depth_scale_mm. Use 1.0 to reproduce the unscaled Keras run.
+depth_scale_mm: 4000.0
+
+epochs: 15
+batch_size: 32
+learning_rate: 0.001
+seed: 42
