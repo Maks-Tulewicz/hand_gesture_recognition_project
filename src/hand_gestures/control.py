@@ -6,6 +6,7 @@ FRAME_W = 480
 FRAME_H = 270
 HOLD_Y_S = 1.0
 LOST_HAND_S = 2.0
+CLICK_WINDOW_S = 1.0
 
 
 class ControlFrame:
@@ -74,9 +75,12 @@ class Controller:
         self.frame = None
         self.y_since = None
         self.seen_at = None
+        self.l_at = None
+        self.clicked = False
 
     def update(self, label, point, now):
         """Return current cursor position (0-1),(0-1) or None if u got nothing"""
+        self.clicked = False
         if label is None:
             self.stabilizer.reset()
             self.y_since = None
@@ -89,8 +93,11 @@ class Controller:
         if not self.active:
             self.wait_for_y(stable, now)
             return None
-        if stable != "l":
+        if stable == "d":
+            self.check_click(now)
+        if stable != "l" or label != "l":
             return None
+        self.l_at = now
         if self.frame is None:
             self.frame = ControlFrame(center=point)
         return self.smoother.update(self.frame.to_screen(point))
@@ -107,4 +114,11 @@ class Controller:
         self.active = False
         self.frame = None
         self.y_since = None
+        self.l_at = None
         self.smoother.reset()
+
+    def check_click(self, now):
+        """D shortly after L is one click. The next click needs L again."""
+        if self.l_at is not None and now - self.l_at <= CLICK_WINDOW_S:
+            self.clicked = True
+            self.l_at = None

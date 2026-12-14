@@ -40,6 +40,13 @@ class VirtualMouse:
         self.device.write(e.EV_ABS, e.ABS_Y, int(y * ABS_MAX))
         self.device.syn()
 
+    def click(self):
+        self.device.write(e.EV_KEY, e.BTN_LEFT, 1)
+        self.device.syn()
+        time.sleep(0.02)
+        self.device.write(e.EV_KEY, e.BTN_LEFT, 0)
+        self.device.syn()
+
     def close(self):
         self.device.close()
 
@@ -135,6 +142,10 @@ def main():
             cursor = controller.update(label, point, time.monotonic())
             if mouse is not None and cursor is not None:
                 mouse.move(*cursor)
+            if controller.clicked:
+                print("CLICK")
+                if mouse is not None:
+                    mouse.click()
             image = draw_preview(depth, point, label, confidence, controller, cursor)
             ok, jpg = cv2.imencode(".jpg", image)
             if ok:
@@ -143,7 +154,7 @@ def main():
     except KeyboardInterrupt:
         pass
     finally:
-        freenect.sunc_stop()
+        freenect.sync_stop()
         server.shutdown()
         if mouse is not None:
             mouse.close()
