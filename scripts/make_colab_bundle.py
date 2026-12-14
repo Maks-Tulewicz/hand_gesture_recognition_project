@@ -1,7 +1,7 @@
 """Pack code, configs and one shard folder into one zip for a manual Colab upload.
 
     python scripts/make_colab_bundle.py                         # data/shards_7cls
-    python scripts/make_colab_bundle.py --shards data/shards    # older 6-class data
+    python scripts/make_colab_bundle.py --shards data/other     # another shard folder
 
 Output: data/colab_bundle.zip (a few tens of MB, because the depth images are mostly zeros).
 """

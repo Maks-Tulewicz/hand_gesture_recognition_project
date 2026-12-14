@@ -56,17 +56,22 @@ Every run creates `experiments/<date>_<name>/`:
 The test set is not scored by default. Add `--test` only for the final, already chosen model, so that all decisions
 are made on the validation set.
 
+## Cross-validation
+
+```bash
+.venv/bin/python scripts/cross_validate.py
+```
+
+Trains five models, each tested on a different signer, and writes the mean test accuracy to
+`experiments/cv_public_depth_7cls/summary.json`. Finished folds are skipped when it is run again.
+
 ## Training in Colab
 
-**Manual, without Git and Google Drive (simplest):**
+Manual upload, without Git and Google Drive:
 
 1. `python scripts/make_colab_bundle.py` creates `data/colab_bundle.zip` (code, configs and shards, about 50 MB).
 2. Open `notebooks/colab_manual.ipynb` in Colab, enable a GPU, click *Run all* and pick the zip in the first cell.
 3. The last cell downloads `experiments.zip`. Unpack it into `experiments/`.
-
-**With Git and Google Drive (`notebooks/colab_train.ipynb`):** the notebook clones the repository (branch `main`) and
-reads `shards.zip` from `MyDrive/hand-gesture-recognition/`. For a private repository add a fine-grained GitHub token
-(*Contents: read*) to Colab *Secrets* as `GITHUB_TOKEN`. Results are written to the same Drive folder.
 
 The remote `origin` uses SSH (`git@github.com:Maks-Tulewicz/hand_gesture_recognition_project.git`), so `git push`
 does not ask for a password. Experiment settings belong in `config/`, not in the notebooks.
@@ -102,7 +107,7 @@ mirrored first (the raw Kinect image is a mirror of the user's view); `--no-flip
 
 After a start buffer (`--start-delay`, 10 s) every repetition is one cycle: rest (`--pause`, 3 s, hand out of view) →
 form the gesture (last `--prep` s) → burst of `--frames` frames, one every `--interval` s. Messages are shown in English
-and Polish, with a drawing of the gesture (`assets/asl_ref/`, example photos from the public ASL dataset (original chart drawings kept in `assets/asl_ref_chart`)) in the corner. For the
+and Polish, with a drawing of the gesture (`assets/asl_ref/`, example photos from the public ASL dataset) in the corner. For the
 class `none` every repetition suggests a different shape. Full 640×480 frames are saved exactly as the sensor delivers them
 (depth registered to colour, in mm), not cropped and not mirrored, in `data/own/<signer>/<gesture>/` with a
 `data/own/manifest.csv`. Running again adds new repetitions after the existing ones. A repetition with no detected
@@ -120,13 +125,14 @@ assets/asl_ref/         drawings of the gestures shown by the recorder
 config/                 experiment settings (YAML)
 data/                   data, not tracked by Git (raw/, shards*/, own/, colab_bundle.zip)
 experiments/            training results
-notebooks/              colab_train.ipynb, colab_manual.ipynb, legacy/ (first Keras script)
+notebooks/              colab_manual.ipynb
 scripts/
     split_dataset.py            archive -> data/raw (split by signer)
     shard_creation_script.py    data/raw -> .npy files
     live_kinect.py              real-time recognition with a browser preview
     record_data.py              recording of own RGB-D data
     eval_data.py                scoring a model on own recordings
+    cross_validate.py           leave-one-signer-out cross-validation (public dataset)
     make_colab_bundle.py        one zip for a manual Colab upload
     setup_env.sh                local environment
 src/hand_gestures/

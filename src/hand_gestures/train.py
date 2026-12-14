@@ -1,6 +1,6 @@
 """Train one model. The same command works locally and on Colab:
 
-    python -m hand_gestures.train --config config/baseline_depth.yaml
+    python -m hand_gestures.train --config config/baseline_depth_7cls.yaml
 """
 
 import argparse

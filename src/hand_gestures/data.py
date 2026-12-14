@@ -14,7 +14,7 @@ def load_class_mapping(data_dir: Path) -> dict[str, int]:
         raise FileNotFoundError(
             f"{path} not found. Run this command from the repository root and make sure the "
             "data exists (scripts/shard_creation_script.py creates it locally, "
-            "shards.zip provides it on Colab)."
+            "colab_bundle.zip provides it on Colab)."
         )
     with open(path) as f:
         return json.load(f)

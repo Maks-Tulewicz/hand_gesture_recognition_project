@@ -24,6 +24,9 @@ Thumbs.db
 
 # Data: never commit it (the repository stays small and works on Colab)
 data/
+# Data files must not slip in from other folders either
+*.zip
+*.npy
 
 # Trained models. Text results in experiments/ (config, history, metrics) stay tracked.
 *.keras
