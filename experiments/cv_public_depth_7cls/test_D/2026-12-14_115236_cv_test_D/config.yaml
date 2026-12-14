@@ -1,0 +1,8 @@
+run_name: cv_test_D
+data_dir: /home/maks/MGR_sem_2/Inter_project/hand-gesture-recognition/data/cv_fold
+model: baseline_cnn
+depth_scale_mm: 4000.0
+epochs: 15
+batch_size: 32
+learning_rate: 0.001
+seed: 42
