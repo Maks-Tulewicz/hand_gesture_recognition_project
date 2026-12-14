@@ -2,7 +2,12 @@
 
 Run (sudo is needed for libfreenect), then open http://localhost:8000 :
 
-    sudo .venv/bin/python scripts/live_kinect_preview.py --crop stretch
+    sudo .venv/bin/python scripts/live_kinect.py
+
+The defaults reproduce the training preprocessing (scripts/shard_creation_script.py): a 10 cm
+depth slab measured from the nearest point of the hand, a tight crop around it and a resize to
+128x128 that does not keep the aspect ratio. The training crops end at the wrist, so hold the hand
+with the forearm further away than 10 cm from the fingertips, at roughly 0.6-0.9 m from the sensor.
 """
 
 import argparse
@@ -13,18 +18,18 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import cv2
-import freenect
 import numpy as np
 import torch
 import yaml
 
 PROJ = Path(__file__).resolve().parent.parent
 sys.path.append(str(PROJ / "src"))
-from hand_gestures.models import MODELS  # noqa: E402
+from hand_gestures.models import MODELS
 
 MAX_HAND_DISTANCE_MM = 1200
-SLAB_MM = 100
+SLAB_MM = 100  # same as DEPTH_SLICE_MM in scripts/shard_creation_script.py
 MIN_HAND_PIXELS = 400
+NEAR_PIXELS = 50  # the nearest point is the 50th closest pixel, so a small noise blob cannot pull it forward
 WIDTH = 840
 FONT = cv2.FONT_HERSHEY_SIMPLEX
 
@@ -34,34 +39,48 @@ LOCK = threading.Lock()
 
 # ---------------------------------------------------------------- preprocessing
 def preprocess(depth, crop_mode, margin):
-    """Return (resized uint16 128x128, bbox, near_mm) or None when no hand is found."""
+    """Return (resized uint16 128x128, bbox, near_mm) or None when no hand is found.
+
+    Training (process_depth_image) keeps every pixel within SLAB_MM of the minimum of the crop.
+    Here the crop is not known yet, so this runs in two passes: a coarse slab from a robust
+    nearest point selects the hand blob, then the exact training rule is applied to that blob.
+    The lower bound of the mask is "valid pixel", never "near": with a robust estimate the
+    nearest point lies a few mm inside the hand, and a `>= near` mask would drop the fingertips.
+    """
     img = cv2.medianBlur(depth.astype(np.uint16), 3)
-    valid = img[img > 0]
-    if valid.size == 0:
+    valid = img > 0
+    values = img[valid]
+    if values.size <= NEAR_PIXELS:
         return None
-    near = int(np.percentile(valid, 0.5))  # robust to single noisy pixels
+    near = int(np.partition(values, NEAR_PIXELS)[NEAR_PIXELS])
     if near > MAX_HAND_DISTANCE_MM:
         return None
 
-    mask = ((img >= near) & (img <= near + SLAB_MM)).astype(np.uint8)
+    mask = (valid & (img <= near + SLAB_MM)).astype(np.uint8)
     n, labels, stats, _ = cv2.connectedComponentsWithStats(mask, connectivity=8)
     if n < 2:
         return None
     k = 1 + int(np.argmax(stats[1:, cv2.CC_STAT_AREA]))
     if stats[k, cv2.CC_STAT_AREA] < MIN_HAND_PIXELS:
         return None
-
     hand = np.where(labels == k, img, 0).astype(np.uint16)
-    x, y, w, h = (int(v) for v in stats[k, :4])
+
+    # Second pass, exactly like training: the slab starts at the true minimum of the hand itself.
+    near = int(hand[hand > 0].min())
+    hand[hand > near + SLAB_MM] = 0
+    ys, xs = np.nonzero(hand)
+    x, y = int(xs.min()), int(ys.min())
+    w, h = int(xs.max()) - x + 1, int(ys.max()) - y + 1
     H, W = hand.shape
 
     if crop_mode == "none":
         crop = hand
     elif crop_mode == "stretch":
-        # Like training: tight crop, stretched to 128x128 without keeping the aspect ratio.
+        # Like training: the dataset crops are tight boxes around the hand (the hand touches all
+        # four edges in >95% of the shards), resized to 128x128 without keeping the aspect ratio.
         mx, my = int(w * margin), int(h * margin)
         crop = hand[max(y - my, 0) : min(y + h + my, H), max(x - mx, 0) : min(x + w + mx, W)]
-    else:  # square: keeps the aspect ratio
+    else:  # square: keeps the aspect ratio (not what the model was trained on)
         side = int(max(w, h) * (1 + 2 * margin))
         cx, cy = x + w // 2, y + h // 2
         padded = cv2.copyMakeBorder(hand, side, side, side, side, cv2.BORDER_CONSTANT, value=0)
@@ -74,7 +93,7 @@ def preprocess(depth, crop_mode, margin):
 
 # ---------------------------------------------------------------- drawing
 def depth_to_gray(img, size):
-    """Relative shading (closer = brighter); the same function is used for live and training."""
+    """Relative shading (closer = brighter), used for both the live input and the reference tiles."""
     out = np.zeros(img.shape, np.uint8)
     nz = img > 0
     if nz.any():
@@ -203,9 +222,16 @@ class Handler(BaseHTTPRequestHandler):
 
 # ---------------------------------------------------------------- main
 def main():
+    import freenect  # imported here, so preprocess() can be tested without a Kinect
+
     parser = argparse.ArgumentParser()
-    parser.add_argument("--crop", choices=["stretch", "square", "none"], default="stretch")
-    parser.add_argument("--margin", type=float, default=0.1, help="margin around the hand (fraction)")
+    parser.add_argument(
+        "--crop", choices=["stretch", "square", "none"], default="stretch", help="stretch = like training"
+    )
+    parser.add_argument(
+        "--margin", type=float, default=0.0, help="margin around the hand (fraction); training has none"
+    )
+    parser.add_argument("--no-flip", action="store_true", help="do not mirror the frame (default: mirror)")
     parser.add_argument("--port", type=int, default=8000)
     parser.add_argument("--run-dir", type=Path, help="experiment directory (default: the latest one)")
     parser.add_argument("--split", default="val", help="split used for reference samples")
@@ -213,7 +239,7 @@ def main():
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     experiments = PROJ / "experiments"
-    run_dir = args.run_dir or sorted(d for d in experiments.iterdir() if d.is_dir())[-1]
+    run_dir = args.run_dir or max(d for d in experiments.iterdir() if (d / "best_model.pt").exists())
     cfg = yaml.safe_load((run_dir / "config.yaml").read_text())
     ckpt = torch.load(run_dir / "best_model.pt", map_location=device, weights_only=True)
 
@@ -246,10 +272,16 @@ def main():
             while True:
                 try:
                     depth, _ = freenect.sync_get_depth(format=freenect.DEPTH_MM)
-                except Exception:
+                except Exception:  # noqa: BLE001 - libfreenect raises a plain Exception
                     print("No signal from Kinect, waiting...")
                     time.sleep(0.5)
                     continue
+
+                if not args.no_flip:
+                    # The Kinect looks at you, so the raw image is a mirror of your own view and your
+                    # right hand has the shape of a left one. Flipping the whole frame (preview too)
+                    # gives the model right-hand shapes, like in the training data.
+                    depth = np.ascontiguousarray(depth[:, ::-1])
 
                 if images is not None and time.time() - last_shuffle > 5:
                     refs = pick_refs(images, labels, len(class_mapping), rng)
@@ -277,7 +309,7 @@ def main():
                         line1, color = f"hand depth live: {live:.0f} (no training stats)", (255, 255, 255)
                     info = [
                         (line1, color),
-                        (f"pred: {idx_to_class[pred].upper()} ({probs[pred]:.2f}) | crop={args.crop} | scale={scale}", (255, 255, 255)),
+                        (f"pred: {idx_to_class[pred].upper()} ({probs[pred]:.2f}) | crop={args.crop} | flip={not args.no_flip} | scale={scale}", (255, 255, 255)),
                     ]
 
                 frame = render(depth, res, probs, pred, idx_to_class, refs, info)

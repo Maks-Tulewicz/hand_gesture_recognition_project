@@ -1,9 +1,10 @@
+import argparse
 import json
+from pathlib import Path
+
 import cv2
 import numpy as np
-from pathlib import Path
 from tqdm import tqdm
-
 
 # Paths
 
@@ -12,14 +13,14 @@ RAW_DIR = PROJECT_ROOT / "data" / "raw"
 PROCESSED_DIR = PROJECT_ROOT / "data" / "shards"
 
 # Defining classes and depth perception distance
-SELECTED_CLASSES = ["a", "b", "l", "v", "f", "y"]
+SELECTED_CLASSES = ["a", "b", "l", "v", "f", "y", "d"]
 DEPTH_SLICE_MM = 100
 
 
-def create_class_mapping():
+def create_class_mapping(out_dir):
     """Generate a dictionary mapping gesture names to numeric labels."""
     mapping = {gesture: idx for idx, gesture in enumerate(SELECTED_CLASSES)}
-    with open(PROCESSED_DIR / "class_mapping.json", "w") as f:
+    with open(out_dir / "class_mapping.json", "w") as f:
         json.dump(mapping, f)
     return mapping
 
@@ -56,16 +57,16 @@ def process_depth_image(img_path):
     return final_resized
 
 
-def build_shards():
+def build_shards(out_dir=PROCESSED_DIR):
     if not RAW_DIR.exists():
         raise FileNotFoundError(
             f"Raw data directory not found at {RAW_DIR}. Run split_dataset.py first."
         )
-    PROCESSED_DIR.mkdir(parents=True, exist_ok=True)
-    class_mapping = create_class_mapping()
+    out_dir.mkdir(parents=True, exist_ok=True)
+    class_mapping = create_class_mapping(out_dir)
 
     print(f"Selected training classes: {SELECTED_CLASSES}")
-    print(f"Data mapping saved in {PROCESSED_DIR / 'class_mapping.json'}")
+    print(f"Data mapping saved in {out_dir / 'class_mapping.json'}")
 
     # Process each split separately
     for split in ["train", "val", "test"]:
@@ -95,15 +96,19 @@ def build_shards():
 
         if data_arrays:
             np.save(
-                PROCESSED_DIR / f"{split}_data.npy",
+                out_dir / f"{split}_data.npy",
                 np.array(data_arrays, dtype=np.uint16),
             )
             np.save(
-                PROCESSED_DIR / f"{split}_labels.npy",
+                out_dir / f"{split}_labels.npy",
                 np.array(label_arrays, dtype=np.uint16),
             )
             print(f"Saved {len(data_arrays)} samples to {split}_data.npy")
 
 
 if __name__ == "__main__":
-    build_shards()
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--out-dir", type=Path, default=PROCESSED_DIR, help="where to write the .npy files"
+    )
+    build_shards(parser.parse_args().out_dir)

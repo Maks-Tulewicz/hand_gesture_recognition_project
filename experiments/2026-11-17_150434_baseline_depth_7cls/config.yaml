@@ -1,0 +1,8 @@
+run_name: baseline_depth_7cls
+data_dir: data/shards_7cls
+model: baseline_cnn
+depth_scale_mm: 4000.0
+epochs: 15
+batch_size: 32
+learning_rate: 0.001
+seed: 42

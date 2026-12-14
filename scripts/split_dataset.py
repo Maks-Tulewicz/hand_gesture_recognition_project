@@ -1,4 +1,3 @@
-import os
 import shutil
 from pathlib import Path
 
@@ -16,7 +15,7 @@ SPLIT_STRATEGY = {
 
 def create_directory_structure():
     """ Create the directory structure for the dataset split."""
-    for split_name in SPLIT_STRATEGY.keys():
+    for split_name in SPLIT_STRATEGY:
         split_dir = TARGET_DIR / split_name
         split_dir.mkdir(parents=True, exist_ok=True)
         print(f"Created directory: {split_dir}")
