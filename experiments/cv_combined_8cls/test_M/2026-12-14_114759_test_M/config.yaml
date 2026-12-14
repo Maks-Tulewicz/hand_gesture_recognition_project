@@ -1,0 +1,10 @@
+run_name: test_M
+model: baseline_cnn
+depth_scale_mm: 4000.0
+epochs: 15
+batch_size: 32
+learning_rate: 0.001
+seed: 42
+augment: true
+own_repeat: 8
+data_dir: /content/data/cv_fold

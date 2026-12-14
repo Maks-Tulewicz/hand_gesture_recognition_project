@@ -7,6 +7,7 @@ comm==0.2.3
 contourpy==1.4.0
 cycler==0.12.1
 debugpy==1.8.22
+evdev==2.0.0
 executing==2.3.0
 filelock==4.2.4
 fonttools==4.68.0

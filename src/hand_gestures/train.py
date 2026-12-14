@@ -24,7 +24,7 @@ from sklearn.metrics import accuracy_score, confusion_matrix, f1_score
 from torch import nn
 from torch.utils.data import DataLoader
 
-from hand_gestures.data import load_class_mapping, load_split
+from hand_gestures.data import augment, load_class_mapping, load_split
 from hand_gestures.models import MODELS
 
 
@@ -145,6 +145,8 @@ def main(argv=None):
             train_correct = 0
             for images, labels in train_loader:
                 images, labels = images.to(device), labels.to(device)
+                if config.get("augment"):
+                    images = augment(images)
                 optimizer.zero_grad()
                 logits = model(images)
                 loss = criterion(logits, labels)

@@ -1,0 +1,12 @@
+# Stage 2: public + own data, depth only, 7 letters and "none". Used by scripts/train_combined.py.
+run_name: combined_8cls
+model: baseline_cnn
+depth_scale_mm: 4000.0
+
+epochs: 15
+batch_size: 32
+learning_rate: 0.001
+seed: 42
+
+augment: true   # random rotation, size, position and distance of the training images
+own_repeat: 8   # own data is small, so every own person is used this many times per epoch

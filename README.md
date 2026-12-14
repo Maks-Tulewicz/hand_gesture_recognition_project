@@ -65,6 +65,16 @@ are made on the validation set.
 Trains five models, each tested on a different signer, and writes the mean test accuracy to
 `experiments/cv_public_depth_7cls/summary.json`. Finished folds are skipped when it is run again.
 
+## Public and own data together (stage 2)
+
+```bash
+.venv/bin/python scripts/prepare_persons.py              # data/persons.npz: depth crops grouped by person
+.venv/bin/python scripts/make_colab_bundle.py --persons  # data/colab_bundle.zip
+```
+
+Run `notebooks/colab_combined.ipynb` in Colab. It trains with the extra class `none`, tests on every own person in turn
+and trains a final model for the live program.
+
 ## Training in Colab
 
 Manual upload, without Git and Google Drive:
@@ -155,7 +165,7 @@ tests/                  quick tests on synthetic data
 | Matplotlib | Plots | Show overfitting |
 | PyYAML | Config files | Readable settings outside the code |
 | pytest, ruff | Tests and style | Catch errors before the code goes to Colab |
-| Git, GitHub | History and code transfer | Colab can fetch exactly the pushed version |
+| Git, GitHub | History and backup of the code | Every result can be traced to a code version |
 | Colab | GPU | The laptop has only an Intel Iris Xe, and PyTorch GPU support here needs NVIDIA |
 
 Not installed because nothing uses them yet: TensorFlow, wandb, TensorBoard, pandas, seaborn, Jupyter (`ipykernel`
@@ -170,10 +180,3 @@ is enough in VS Code), albumentations, MediaPipe, ONNX. Add them when needed.
    pip freeze --exclude-editable > /tmp/lock.txt
    ```
 3. Replace the packages in `requirements.lock.txt` with the content of `/tmp/lock.txt`. Keep the first 3 header lines.
-
-An active `.venv` matters here, otherwise ROS packages end up in the list.
-
-## ROS and this project
-
-`~/.bashrc` sources ROS 2, which sets `PYTHONPATH` in every terminal. Activating `.venv` clears that variable. To use
-ROS in the same terminal after `deactivate`, open a new terminal.

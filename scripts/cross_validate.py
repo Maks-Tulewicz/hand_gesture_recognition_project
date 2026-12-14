@@ -49,9 +49,9 @@ def folds(signers):
     return out
 
 
-def write_fold(fold_dir, data, test, val, train_signers):
+def write_fold(fold_dir, data, test, val, train_signers, classes=SELECTED_CLASSES):
     fold_dir.mkdir(parents=True, exist_ok=True)
-    mapping = {g: i for i, g in enumerate(SELECTED_CLASSES)}
+    mapping = {g: i for i, g in enumerate(classes)}
     (fold_dir / "class_mapping.json").write_text(json.dumps(mapping))
     for split, group in (("train", train_signers), ("val", [val]), ("test", [test])):
         np.save(fold_dir / f"{split}_data.npy", np.concatenate([data[s][0] for s in group]))

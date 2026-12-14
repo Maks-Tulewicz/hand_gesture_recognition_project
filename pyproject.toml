@@ -21,6 +21,10 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+# Mouse control through a virtual input device (Linux only, not needed on Colab)
+control = [
+    "evdev>=1.7",
+]
 dev = [
     "pytest>=7.3",
     "ruff>=0.4",
